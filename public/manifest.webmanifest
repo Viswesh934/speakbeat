@@ -1,0 +1,17 @@
+{
+  "name": "speakbeat",
+  "short_name": "speakbeat",
+  "description": "Clean voice reading and meeting pace studio.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0e1116",
+  "theme_color": "#0e1116",
+  "icons": [
+    {
+      "src": "/speakbeat-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
