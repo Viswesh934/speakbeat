@@ -4,8 +4,8 @@
   "description": "Voice reading, dictation, ASL/Morse sign, and meeting pace studio.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#000000",
-  "theme_color": "#000000",
+  "background_color": "#1e1f22",
+  "theme_color": "#1e1f22",
   "icons": [
     {
       "src": "/speakbeat-icon.svg",
