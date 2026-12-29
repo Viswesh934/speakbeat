@@ -537,9 +537,8 @@ export function SignView({
             <button
               type="button"
               onClick={() => (isListening ? stopListening() : ensureListening())}
-              className={`flex items-center gap-2 px-6 py-2.5 rounded-full text-xs font-bold cursor-pointer border-0 transition-all ${
-                isListening ? 'recording-pulse' : ''
-              }`}
+              className={`flex items-center gap-2 px-6 py-2.5 rounded-full text-xs font-bold cursor-pointer border-0 transition-all ${isListening ? 'recording-pulse' : ''
+                }`}
               style={{
                 background: isListening ? 'var(--err)' : 'var(--accent)',
                 color: '#ffffff',
