@@ -15,6 +15,7 @@
     "assemblyai": "^4.45.0",
     "convex": "^1.52.0",
     "lucide-react": "^1.96.0",
+    "quotesy": "^1.0.10",
     "random-words": "^2.0.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
