@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AudioLines, BookOpen, PictureInPicture2 } from 'lucide-react';
+import { PictureInPicture2 } from 'lucide-react';
 import {
-  PASSAGES,
+  generateSentenceDrill,
+  generateWordDrill,
   pickPassage,
   type Audience,
   type Passage,
@@ -32,8 +33,12 @@ import {
   captureSpeakError,
 } from './lib/sentry';
 import type { SpeakRun } from './types';
-import { CustomPassageModal } from './components/CustomPassageModal';
+import { BreathView } from './components/BreathView';
+import { DictationView } from './components/DictationView';
 import { LeaderboardModal } from './components/LeaderboardModal';
+import { QuizView } from './components/QuizView';
+import { SignView } from './components/SignView';
+import { TranslateView } from './components/TranslateView';
 import { ResultsView } from './components/ResultsView';
 import { TopBar } from './components/TopBar';
 import { WaveformRecorder } from './components/WaveformRecorder';
@@ -79,12 +84,13 @@ const LENGTHS: Array<{ id: SessionLength; label: string }> = [
 
 const CATEGORIES: Array<{ id: PassageCategory; label: string }> = [
   { id: 'words', label: 'words' },
-  { id: 'stories', label: 'stories' },
-  { id: 'quotes', label: 'quotes' },
-  { id: 'twisters', label: 'twisters' },
-  { id: 'speeches', label: 'speeches' },
+  { id: 'sentences', label: 'sentences' },
+  { id: 'dictation', label: 'dictation' },
+  { id: 'translate', label: 'translate' },
+  { id: 'quiz', label: 'quiz' },
+  { id: 'sign', label: 'sign' },
   { id: 'meet', label: 'meet' },
-  { id: 'custom', label: 'custom' },
+  { id: 'breath', label: 'breath' },
 ];
 
 interface SpeechRecognitionLike {
@@ -114,13 +120,11 @@ export function App({ convex = DEFAULT_BRIDGE }: { convex?: ConvexBridge }) {
   const [editingAge, setEditingAge] = useState(false);
 
   const audience = ageToAudience(userAge);
-  const [category, setCategory] = useState<PassageCategory>('stories');
+  const [category, setCategory] = useState<PassageCategory>('words');
   const [sessionLength, setSessionLength] = useState<SessionLength>('30');
-  const [passage, setPassage] = useState<Passage>(
-    () => PASSAGES.find((p) => p.audience === ageToAudience(loadUserAge())) ?? PASSAGES[0]
+  const [passage, setPassage] = useState<Passage>(() =>
+    pickPassage(ageToAudience(loadUserAge()), 'words')
   );
-  const [customTitle, setCustomTitle] = useState<string>('');
-  const [customText, setCustomText] = useState<string>('');
   const displayName = loadDisplayName(audience);
 
   const [isRecording, setIsRecording] = useState(false);
@@ -134,12 +138,12 @@ export function App({ convex = DEFAULT_BRIDGE }: { convex?: ConvexBridge }) {
   const [resultRun, setResultRun] = useState<SpeakRun | null>(null);
 
   const [showLeaderboard, setShowLeaderboard] = useState(false);
-  const [showCustom, setShowCustom] = useState(false);
 
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const miniRecRef = useRef<MiniRecorderController | null>(null);
   const toggleRecRef = useRef<() => void>(() => {});
+  const activeTextRef = useRef<string>('');
   const liveTokensRef = useRef<SpokenWordToken[]>([]);
   const liveTranscriptRef = useRef<string>('');
   const chunksRef = useRef<Blob[]>([]);
@@ -159,16 +163,9 @@ export function App({ convex = DEFAULT_BRIDGE }: { convex?: ConvexBridge }) {
   }, [convex.connected, convex.activeRun]);
 
   const isMeetMode = category === 'meet';
-  const activeTitle = isMeetMode
-    ? 'Meeting Check'
-    : category === 'custom'
-      ? customTitle || 'Custom Passage'
-      : passage.title;
-  const activeText = isMeetMode
-    ? ''
-    : category === 'custom'
-      ? customText
-      : passage.text;
+  const activeTitle = isMeetMode ? 'Meeting Check' : passage.title;
+  const activeText = isMeetMode ? '' : passage.text;
+  activeTextRef.current = activeText;
   const targetWords = useMemo(() => tokenizeTarget(activeText), [activeText]);
   const mergedRuns = convex.connected ? convex.runs : localRuns;
 
@@ -214,6 +211,29 @@ export function App({ convex = DEFAULT_BRIDGE }: { convex?: ConvexBridge }) {
     }
     return { cursorIndex: targetIdx, matchedIndices, missedIndices };
   }, [isRecording, liveTranscript, targetWords]);
+
+  // Keep generating more words/sentences seamlessly so timed rounds never run out
+  const extendingRef = useRef(false);
+  useEffect(() => {
+    if (!isRecording || sessionLength === 'passage') return;
+    if (category !== 'words' && category !== 'sentences') return;
+    if (targetWords.length === 0) return;
+    const remaining = targetWords.length - liveProgress.cursorIndex;
+    if (remaining <= 6 && !extendingRef.current) {
+      extendingRef.current = true;
+      const more =
+        category === 'words'
+          ? generateWordDrill(audience, 16).text
+          : generateSentenceDrill(audience).text;
+      setPassage((prev) => ({
+        ...prev,
+        text: `${prev.text} ${more}`,
+      }));
+      window.setTimeout(() => {
+        extendingRef.current = false;
+      }, 400);
+    }
+  }, [audience, category, isRecording, liveProgress.cursorIndex, sessionLength, targetWords.length]);
 
   const trickySummary = useMemo(() => {
     if (convex.connected && convex.trickyWords.length > 0) {
@@ -280,8 +300,9 @@ export function App({ convex = DEFAULT_BRIDGE }: { convex?: ConvexBridge }) {
     setAgeInput(String(clamped));
     setEditingAge(false);
     const nextAudience = ageToAudience(clamped);
-    setPassage(pickPassage(nextAudience, category === 'custom' ? 'stories' : category));
-    if (category === 'custom') setCategory('stories');
+    const nextCat = category === 'breath' ? 'words' : category;
+    setPassage(pickPassage(nextAudience, nextCat));
+    if (category === 'breath') setCategory('words');
     setResultRun(null);
   };
 
@@ -376,6 +397,8 @@ export function App({ convex = DEFAULT_BRIDGE }: { convex?: ConvexBridge }) {
         });
         const localAudioUrl = URL.createObjectURL(blob);
 
+        const finalTargetText = activeTextRef.current;
+
         if (convex.connected) {
           setIsBusy(true);
           setResultRun({
@@ -386,7 +409,7 @@ export function App({ convex = DEFAULT_BRIDGE }: { convex?: ConvexBridge }) {
             category,
             sessionLength,
             passageTitle: activeTitle,
-            targetText: activeText,
+            targetText: finalTargetText,
             status: 'uploading',
             source: 'live',
             audioUrl: localAudioUrl,
@@ -401,7 +424,7 @@ export function App({ convex = DEFAULT_BRIDGE }: { convex?: ConvexBridge }) {
               category,
               sessionLength,
               passageTitle: activeTitle,
-              targetText: activeText,
+              targetText: finalTargetText,
               fallbackDurationSec: finalDurationSec,
             });
             if (runId) convex.setActiveRunId(runId);
@@ -439,7 +462,7 @@ export function App({ convex = DEFAULT_BRIDGE }: { convex?: ConvexBridge }) {
 
           const aligned = isMeetMode
             ? scoreFreeSpeech(spokenTokens, finalDurationSec)
-            : alignTranscriptToTarget(activeText, spokenTokens, finalDurationSec);
+            : alignTranscriptToTarget(finalTargetText, spokenTokens, finalDurationSec);
           const run: SpeakRun = {
             id: `local-${Date.now()}`,
             shareCode: Math.random().toString(36).slice(2, 8),
@@ -448,7 +471,7 @@ export function App({ convex = DEFAULT_BRIDGE }: { convex?: ConvexBridge }) {
             category,
             sessionLength,
             passageTitle: activeTitle,
-            targetText: activeText,
+            targetText: finalTargetText,
             status: 'completed',
             source: 'live',
             audioUrl: localAudioUrl,
@@ -505,9 +528,18 @@ export function App({ convex = DEFAULT_BRIDGE }: { convex?: ConvexBridge }) {
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (userAge === null || editingAge) return;
+      if (
+        userAge === null ||
+        editingAge ||
+        category === 'dictation' ||
+        category === 'translate' ||
+        category === 'quiz' ||
+        category === 'sign' ||
+        category === 'breath'
+      )
+        return;
       const tag = (e.target as HTMLElement | null)?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || showCustom || showLeaderboard || resultRun) {
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || showLeaderboard || resultRun) {
         return;
       }
       if (e.code === 'Space') {
@@ -521,7 +553,7 @@ export function App({ convex = DEFAULT_BRIDGE }: { convex?: ConvexBridge }) {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [editingAge, isRecording, resultRun, showCustom, showLeaderboard, startRecording, stopRecording, userAge]);
+  }, [category, editingAge, isRecording, resultRun, showLeaderboard, startRecording, stopRecording, userAge]);
 
   const handlePopOutMini = useCallback(async () => {
     if (miniRecRef.current?.isOpen()) {
@@ -573,7 +605,7 @@ export function App({ convex = DEFAULT_BRIDGE }: { convex?: ConvexBridge }) {
     setCategory(next);
     setResultRun(null);
     convex.setActiveRunId(null);
-    if (next !== 'custom') {
+    if (next === 'words' || next === 'sentences') {
       setPassage(pickPassage(audience, next));
     }
   };
@@ -583,9 +615,9 @@ export function App({ convex = DEFAULT_BRIDGE }: { convex?: ConvexBridge }) {
     setLiveTranscript('');
     convex.setActiveRunId(null);
     setMicError(null);
-    const targetCat = category === 'custom' ? 'stories' : category;
+    const targetCat = category === 'breath' ? 'words' : category;
     setCategory(targetCat);
-    setPassage(pickPassage(audience, targetCat, passage.id));
+    setPassage(pickPassage(audience, targetCat));
   };
 
   const handleRetrySame = () => {
@@ -594,20 +626,6 @@ export function App({ convex = DEFAULT_BRIDGE }: { convex?: ConvexBridge }) {
     convex.setActiveRunId(null);
     setMicError(null);
     setElapsedSec(0);
-  };
-
-  const handleSaveCustom = async (title: string, text: string) => {
-    setCustomTitle(title);
-    setCustomText(text);
-    setCategory('custom');
-    setResultRun(null);
-    if (convex.connected) {
-      try {
-        await convex.saveCustomPassage(title, audience, text);
-      } catch (err) {
-        captureSpeakError(err, { stage: 'saveCustomPassage' });
-      }
-    }
   };
 
   // First-time clean age prompt
@@ -619,14 +637,8 @@ export function App({ convex = DEFAULT_BRIDGE }: { convex?: ConvexBridge }) {
       <div className="h-screen flex flex-col items-center justify-center px-6">
         <div className="w-full max-w-sm flex flex-col items-center gap-6">
           <div className="flex items-center gap-2.5">
-            <span
-              className="w-9 h-9 rounded-xl flex items-center justify-center"
-              style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}
-            >
-              <AudioLines className="w-5 h-5" />
-            </span>
             <span className="font-display text-2xl font-bold tracking-tight" style={{ color: 'var(--text)' }}>
-              speakbeat
+              speak<span style={{ color: 'var(--accent)' }}>beat</span>
             </span>
           </div>
 
@@ -666,7 +678,7 @@ export function App({ convex = DEFAULT_BRIDGE }: { convex?: ConvexBridge }) {
               type="submit"
               disabled={!validAge}
               className="w-full py-2.5 rounded-xl text-sm font-semibold cursor-pointer border-0 transition-opacity hover:opacity-90 disabled:opacity-35 disabled:cursor-not-allowed"
-              style={{ background: 'var(--accent)', color: '#0b1015' }}
+              style={{ background: 'var(--accent)', color: '#ffffff' }}
             >
               Start
             </button>
@@ -675,6 +687,15 @@ export function App({ convex = DEFAULT_BRIDGE }: { convex?: ConvexBridge }) {
       </div>
     );
   }
+
+  const numericDuration =
+    sessionLength === '15' ? 15 : sessionLength === '60' ? 60 : 30;
+  const showMicRecorder =
+    category !== 'dictation' &&
+    category !== 'translate' &&
+    category !== 'quiz' &&
+    category !== 'sign' &&
+    category !== 'breath';
 
   return (
     <div className="h-screen flex flex-col overflow-hidden">
@@ -687,7 +708,7 @@ export function App({ convex = DEFAULT_BRIDGE }: { convex?: ConvexBridge }) {
         onShuffle={handleShuffle}
       />
 
-      <main className="flex-1 w-full max-w-4xl mx-auto px-6 flex flex-col justify-center overflow-y-auto py-2">
+      <main className="flex-1 w-full max-w-5xl mx-auto px-6 flex flex-col justify-center overflow-y-auto py-2">
         {resultRun ? (
           <ResultsView
             run={resultRun}
@@ -695,17 +716,20 @@ export function App({ convex = DEFAULT_BRIDGE }: { convex?: ConvexBridge }) {
             onNextPassage={handleShuffle}
           />
         ) : (
-          <div className="flex flex-col items-center w-full">
-            {/* Compact inline controls */}
-            <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 mb-5 text-xs">
-              <div className="flex items-center gap-1">
+          <div className="flex flex-col items-center w-full gap-8">
+            {/* Always-visible timer + mode bar */}
+            <nav
+              aria-label="Practice modes"
+              className="surface rounded-xl px-2.5 py-1.5 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-xs"
+            >
+              <div className="flex items-center gap-0.5">
                 {LENGTHS.map((l) => (
                   <button
                     key={l.id}
                     type="button"
                     disabled={isRecording || isBusy}
                     onClick={() => setSessionLength(l.id)}
-                    className="px-2 py-0.5 rounded-md cursor-pointer border-0 bg-transparent font-medium tabular-nums transition-colors disabled:opacity-40"
+                    className="px-2.5 py-1 rounded-lg cursor-pointer border-0 bg-transparent font-medium tabular-nums transition-colors disabled:opacity-40"
                     style={{
                       color: sessionLength === l.id ? 'var(--accent)' : 'var(--text-muted)',
                       background: sessionLength === l.id ? 'var(--accent-soft)' : 'transparent',
@@ -715,34 +739,39 @@ export function App({ convex = DEFAULT_BRIDGE }: { convex?: ConvexBridge }) {
                   </button>
                 ))}
               </div>
+              <span className="w-px h-4" style={{ background: 'var(--border)' }} />
 
-              <span className="w-px h-3.5" style={{ background: 'var(--border)' }} />
-
-              <div className="flex items-center gap-1">
+              <div className="flex items-center gap-0.5 flex-wrap justify-center">
                 {CATEGORIES.map((c) => (
                   <button
                     key={c.id}
                     type="button"
                     disabled={isRecording || isBusy}
-                    onClick={() => {
-                      if (c.id === 'custom') setShowCustom(true);
-                      else handleCategoryChange(c.id);
-                    }}
-                    className="px-2 py-0.5 rounded-md cursor-pointer border-0 bg-transparent font-medium transition-colors flex items-center gap-1 disabled:opacity-40"
+                    onClick={() => handleCategoryChange(c.id)}
+                    className="px-2.5 py-1 rounded-lg cursor-pointer border-0 bg-transparent font-medium transition-colors disabled:opacity-40"
                     style={{
                       color: category === c.id ? 'var(--accent)' : 'var(--text-muted)',
                       background: category === c.id ? 'var(--accent-soft)' : 'transparent',
                     }}
                   >
-                    {c.id === 'custom' && <BookOpen className="w-3 h-3" />}
                     {c.label}
                   </button>
                 ))}
               </div>
-            </div>
+            </nav>
 
-            {/* Clean stage: either Meet mode OR live moving word-by-word passage */}
-            {isMeetMode ? (
+            {/* Full-width stage */}
+            {category === 'dictation' ? (
+              <DictationView audience={audience} durationSec={numericDuration} />
+            ) : category === 'translate' ? (
+              <TranslateView audience={audience} durationSec={numericDuration} />
+            ) : category === 'quiz' ? (
+              <QuizView audience={audience} durationSec={numericDuration} />
+            ) : category === 'sign' ? (
+              <SignView audience={audience} durationSec={numericDuration} />
+            ) : category === 'breath' ? (
+              <BreathView durationSec={numericDuration} />
+            ) : isMeetMode ? (
               <div className="flex flex-col items-center text-center max-w-md gap-2 py-4">
                 <h1 className="font-display text-2xl font-bold m-0" style={{ color: 'var(--text)' }}>
                   Keep this open during your call
@@ -768,48 +797,77 @@ export function App({ convex = DEFAULT_BRIDGE }: { convex?: ConvexBridge }) {
                   Pop out mini recorder
                 </button>
               </div>
-            ) : (
-              <p className="font-display text-lg sm:text-[23px] leading-[1.6] tracking-[-0.01em] text-center max-w-3xl max-h-[38vh] overflow-y-auto px-2 py-1 m-0 select-none flex flex-wrap justify-center content-start gap-x-[0.34em] gap-y-1">
-                {targetWords.map((word, idx) => {
-                  const isCursor =
-                    isRecording
-                      ? idx === liveProgress.cursorIndex
-                      : idx === 0;
-                  const isMatched = liveProgress.matchedIndices.has(idx);
-                  const isMissed = liveProgress.missedIndices.has(idx);
-                  const color = isMatched
-                    ? 'var(--ok)'
-                    : isMissed
-                      ? 'var(--err)'
-                      : isRecording && idx < liveProgress.cursorIndex
-                        ? 'var(--text-muted)'
-                        : isRecording
-                          ? 'var(--text)'
-                          : '#8c99ab';
+            ) : (() => {
+              const WORDS_PER_LINE = 6;
+              const cursor = isRecording ? liveProgress.cursorIndex : 0;
+              const activeLineIdx = Math.floor(cursor / WORDS_PER_LINE);
 
-                  return (
-                    <span key={`${idx}-${word}`} className="inline-flex items-center">
-                      {isCursor && (
-                        <span
-                          className="inline-block w-[3px] h-[0.9em] mr-1 rounded-full caret-blink"
-                          style={{ background: 'var(--accent)' }}
-                        />
-                      )}
-                      <span
-                        style={{
-                          color,
-                          textDecoration: isMissed ? 'underline wavy' : 'none',
-                          textDecorationColor: isMissed ? 'var(--err)' : undefined,
-                          transition: 'color 0.15s ease',
-                        }}
-                      >
-                        {word}
-                      </span>
-                    </span>
-                  );
-                })}
-              </p>
-            )}
+              const sliceLine = (lineIdx: number) => {
+                if (lineIdx < 0) return [];
+                const start = lineIdx * WORDS_PER_LINE;
+                return targetWords
+                  .slice(start, start + WORDS_PER_LINE)
+                  .map((word, offset) => ({ word, idx: start + offset }));
+              };
+
+              const prevLine = sliceLine(activeLineIdx - 1);
+              const currLine = sliceLine(activeLineIdx);
+              const nextLine = sliceLine(activeLineIdx + 1);
+
+              const renderWord = (word: string, idx: number, isCurrentLine: boolean) => {
+                const isCursor = isRecording ? idx === liveProgress.cursorIndex : idx === 0;
+                const isMatched = liveProgress.matchedIndices.has(idx);
+                const isMissed = liveProgress.missedIndices.has(idx);
+                const color = isMatched
+                  ? 'var(--ok)'
+                  : isMissed
+                    ? 'var(--err)'
+                    : isCursor && isRecording
+                      ? 'var(--accent)'
+                      : isCurrentLine
+                        ? 'var(--text)'
+                        : 'var(--text-muted)';
+
+                return (
+                  <span
+                    key={`${idx}-${word}`}
+                    className="inline-flex items-center transition-colors duration-150"
+                    style={{
+                      color,
+                      textDecoration: isMissed ? 'underline wavy' : 'none',
+                      textDecorationColor: isMissed ? 'var(--err)' : undefined,
+                    }}
+                  >
+                    {word}
+                  </span>
+                );
+              };
+
+              return (
+                <div className="w-full max-w-4xl flex flex-col items-center justify-center gap-4 py-4 select-none overflow-hidden min-h-[172px]">
+                  {/* Previous line (faded) */}
+                  <div
+                    className="font-display text-lg sm:text-xl font-medium text-center flex flex-wrap justify-center gap-x-3 gap-y-1 min-h-[28px] transition-all duration-300"
+                    style={{ opacity: 0.32 }}
+                  >
+                    {prevLine.map(({ word, idx }) => renderWord(word, idx, false))}
+                  </div>
+
+                  {/* Current active line (spotlight) */}
+                  <div className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-center flex flex-wrap justify-center gap-x-3.5 gap-y-1.5 min-h-[46px] transition-all duration-300">
+                    {currLine.map(({ word, idx }) => renderWord(word, idx, true))}
+                  </div>
+
+                  {/* Next line preview (dimmed) */}
+                  <div
+                    className="font-display text-lg sm:text-2xl font-medium text-center flex flex-wrap justify-center gap-x-3 gap-y-1 min-h-[32px] transition-all duration-300"
+                    style={{ opacity: 0.42 }}
+                  >
+                    {nextLine.map(({ word, idx }) => renderWord(word, idx, false))}
+                  </div>
+                </div>
+              );
+            })()}
 
             {/* Subtle live heard transcript preview while speaking */}
             {isRecording && liveTranscript && (
@@ -821,17 +879,19 @@ export function App({ convex = DEFAULT_BRIDGE }: { convex?: ConvexBridge }) {
               </div>
             )}
 
-            {/* Hero mic right above the fold */}
-            <WaveformRecorder
-              isRecording={isRecording}
-              isBusy={isBusy}
-              elapsedSec={elapsedSec}
-              sessionLength={sessionLength}
-              stream={micStream}
-              micError={micError}
-              onStart={startRecording}
-              onStop={stopRecording}
-            />
+            {/* Hero mic right above the fold (hidden in dictation / translate / quiz modes) */}
+            {showMicRecorder && (
+              <WaveformRecorder
+                isRecording={isRecording}
+                isBusy={isBusy}
+                elapsedSec={elapsedSec}
+                sessionLength={sessionLength}
+                stream={micStream}
+                micError={micError}
+                onStart={startRecording}
+                onStop={stopRecording}
+              />
+            )}
           </div>
         )}
       </main>
@@ -843,12 +903,6 @@ export function App({ convex = DEFAULT_BRIDGE }: { convex?: ConvexBridge }) {
         trickyWords={trickySummary}
         onClose={() => setShowLeaderboard(false)}
         onSelectRun={(run) => setResultRun(run)}
-      />
-
-      <CustomPassageModal
-        open={showCustom}
-        onClose={() => setShowCustom(false)}
-        onSave={handleSaveCustom}
       />
     </div>
   );
