@@ -3,9 +3,9 @@
 - **Project:** speakbeat
 - **Event:** Build Break
 - **What it does:** Clean voice reading and meeting pace studio for all ages, with live word-by-word tracking, AssemblyAI filler-word detection, pace charts, click-to-jump audio playback, pronunciation hints, and a floating mini recorder for desktop/browser calls.
-- **Live app:** not deployed
+- **Live app:** https://speakbeat.sigireddyviswesh.workers.dev
 - **Repo:** https://github.com/Viswesh934/speakbeat
-- **Frontend:** not deployed
+- **Frontend:** Other (Cloudflare Workers Static Assets)
 - **Convex deployment:** https://energetic-emu-475.eu-west-1.convex.cloud
 - **Components:** none
 - **Partner stack:** convex, assemblyai, sentry
@@ -13,7 +13,7 @@
 - **Auth:** none
 - **AI models:** none
 - **Started:** 2026-12-28T17:27:00Z
-- **Last updated:** 2026-12-28T18:56:00Z
+- **Last updated:** 2026-12-29T17:25:00Z
 
 ## Partner evidence
 
