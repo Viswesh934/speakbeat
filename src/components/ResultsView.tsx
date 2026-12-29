@@ -153,7 +153,7 @@ export function ResultsView({
             type="button"
             onClick={onRetrySame}
             className="px-4 py-2 rounded-lg text-xs font-semibold cursor-pointer border-0"
-            style={{ background: 'var(--accent)', color: '#0b1015' }}
+            style={{ background: 'var(--accent)', color: '#ffffff' }}
           >
             Retry
           </button>
@@ -174,19 +174,48 @@ export function ResultsView({
   const fillers = run.fillers ?? [];
   const isMeet = run.category === 'meet';
 
-  const meetTips: string[] = [];
+  // Compute punctuation pause checks straight from word timestamps
+  const punctChecks: Array<{ word: string; mark: string; pauseMs: number; ok: boolean }> = [];
+  if (!isMeet) {
+    for (let i = 0; i < words.length - 1; i++) {
+      const cur = words[i];
+      const next = words[i + 1];
+      const m = cur.target.match(/([,.!?;:])$/);
+      if (!m) continue;
+      if (
+        cur.status !== 'matched' ||
+        next.status !== 'matched' ||
+        typeof cur.endMs !== 'number' ||
+        typeof next.startMs !== 'number'
+      ) {
+        continue;
+      }
+      const pauseMs = Math.max(0, Math.round(next.startMs - cur.endMs));
+      const isFullStop = m[1] === '.' || m[1] === '!' || m[1] === '?';
+      const expectedMs = isFullStop ? 280 : 140;
+      punctChecks.push({
+        word: cur.target,
+        mark: m[1],
+        pauseMs,
+        ok: pauseMs >= expectedMs,
+      });
+    }
+  }
+  const rushedPunct = punctChecks.filter((p) => !p.ok);
+  const notes: string[] = [];
+
   if (isMeet) {
     const wpmVal = run.wpm ?? 0;
     if (wpmVal > 165) {
-      meetTips.push(`Fast pace (${wpmVal} wpm) — pause after key points.`);
+      notes.push(`Fast pace (${wpmVal} wpm) — pause after key points.`);
     } else if (wpmVal > 0 && wpmVal < 105) {
-      meetTips.push(`Measured pace (${wpmVal} wpm) — tighten pauses if needed.`);
+      notes.push(`Measured pace (${wpmVal} wpm) — tighten pauses if needed.`);
     } else if (wpmVal >= 105) {
-      meetTips.push(`Solid pace (${wpmVal} wpm).`);
+      notes.push(`Solid pace (${wpmVal} wpm).`);
     }
 
     if (fillers.length === 0) {
-      meetTips.push('Zero fillers caught.');
+      notes.push('Zero fillers caught.');
     } else {
       const counts = new Map<string, number>();
       fillers.forEach((f) => counts.set(f.word, (counts.get(f.word) ?? 0) + 1));
@@ -195,13 +224,25 @@ export function ResultsView({
         .slice(0, 3)
         .map(([w, c]) => `"${w}" ×${c}`)
         .join(', ');
-      meetTips.push(`${fillers.length} filler${fillers.length === 1 ? '' : 's'} (${top}).`);
+      notes.push(`${fillers.length} filler${fillers.length === 1 ? '' : 's'} (${top}).`);
     }
 
     if ((run.consistency ?? 0) < 60 && words.length > 8) {
-      meetTips.push('Pace varied noticeably during the call.');
+      notes.push('Pace varied noticeably during the call.');
+    }
+  } else if (punctChecks.length > 0) {
+    const okCount = punctChecks.length - rushedPunct.length;
+    notes.push(`Punctuation pauses: ${okCount}/${punctChecks.length} clean.`);
+    if (rushedPunct.length > 0) {
+      const examples = rushedPunct
+        .slice(0, 3)
+        .map((p) => `"${p.word}"`)
+        .join(', ');
+      notes.push(`Rushed past ${examples}.`);
     }
   }
+
+  const rushedSet = new Set(rushedPunct.map((p) => p.word));
 
   const selectedIsFiller = selectedWord ? FILLER_WORDS.has(selectedWord.normalized) : false;
 
@@ -257,9 +298,12 @@ export function ResultsView({
             <div className="text-[15px] leading-7 flex flex-wrap gap-x-1 gap-y-0.5">
               {words.map((word) => {
                 const isSelected = selectedWord?.index === word.index;
+                const isRushed = word.status === 'matched' && rushedSet.has(word.target);
                 const color =
                   word.status === 'matched'
-                    ? 'var(--text)'
+                    ? isRushed
+                      ? 'var(--warn)'
+                      : 'var(--text)'
                     : word.status === 'substituted'
                       ? 'var(--warn)'
                       : 'var(--err)';
@@ -276,10 +320,17 @@ export function ResultsView({
                     key={word.index}
                     type="button"
                     onClick={() => handleSelectWord(word)}
+                    title={isRushed ? 'Rushed through punctuation — pause briefly here' : undefined}
                     className="px-1 rounded cursor-pointer border transition-colors"
                     style={{
                       color,
-                      textDecoration: word.status === 'skipped' ? 'line-through' : 'none',
+                      textDecoration:
+                        word.status === 'skipped'
+                          ? 'line-through'
+                          : isRushed
+                            ? 'underline dotted'
+                            : 'none',
+                      textDecorationColor: isRushed ? 'var(--warn)' : undefined,
                       background: bg,
                       borderColor: isSelected ? 'var(--accent)' : 'transparent',
                     }}
@@ -302,12 +353,12 @@ export function ResultsView({
 
         <div className="md:col-span-5 flex flex-col gap-3">
           <PaceChart series={run.paceSeries ?? []} />
-          {isMeet && meetTips.length > 0 && (
+          {notes.length > 0 && (
             <div className="surface rounded-xl px-3.5 py-3 flex flex-col gap-1 flex-1">
               <div className="text-[11px] font-medium mb-0.5" style={{ color: 'var(--text-muted)' }}>
                 notes
               </div>
-              {meetTips.map((tip) => (
+              {notes.map((tip) => (
                 <div key={tip} className="text-xs leading-snug" style={{ color: 'var(--text)' }}>
                   {tip}
                 </div>
@@ -341,7 +392,7 @@ export function ResultsView({
                 type="button"
                 onClick={() => handleHearTTS(selectedWord.target)}
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer border-0 hover:opacity-90"
-                style={{ background: 'var(--accent)', color: '#0b1015' }}
+                style={{ background: 'var(--accent)', color: '#ffffff' }}
               >
                 <Volume2 className="w-3.5 h-3.5" />
                 Hear it
@@ -381,7 +432,7 @@ export function ResultsView({
             onRetrySame();
           }}
           className="flex items-center gap-1.5 px-5 py-2 rounded-lg text-xs font-semibold cursor-pointer border-0 hover:opacity-90"
-          style={{ background: 'var(--accent)', color: '#0b1015' }}
+          style={{ background: 'var(--accent)', color: '#ffffff' }}
         >
           <RotateCcw className="w-3.5 h-3.5" />
           Retry

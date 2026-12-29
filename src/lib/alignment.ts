@@ -29,6 +29,14 @@ export interface FillerOccurrence {
   endMs: number;
 }
 
+export interface PunctuationCheck {
+  word: string;
+  mark: ',' | '.' | '!' | '?' | ';' | ':';
+  pauseMs: number;
+  expectedMs: number;
+  ok: boolean;
+}
+
 export interface AlignmentResult {
   words: AlignedWord[];
   fillers: FillerOccurrence[];
@@ -42,6 +50,7 @@ export interface AlignmentResult {
   skippedCount: number;
   trickyWords: string[];
   paceSeries: PacePoint[];
+  punctuationChecks?: PunctuationCheck[];
 }
 
 export const FILLER_WORDS = new Set([
@@ -240,6 +249,34 @@ export function alignTranscriptToTarget(
     )
   ).slice(0, 12);
 
+  // Check real breath/stop pauses after punctuation marks using word timestamps
+  const punctuationChecks: PunctuationCheck[] = [];
+  for (let idx = 0; idx < words.length - 1; idx++) {
+    const cur = words[idx];
+    const next = words[idx + 1];
+    const match = cur.target.match(/([,.!?;:])$/);
+    if (!match) continue;
+    const mark = match[1] as PunctuationCheck['mark'];
+    if (
+      cur.status !== 'matched' ||
+      next.status !== 'matched' ||
+      typeof cur.endMs !== 'number' ||
+      typeof next.startMs !== 'number'
+    ) {
+      continue;
+    }
+    const pauseMs = Math.max(0, Math.round(next.startMs - cur.endMs));
+    const isFullStop = mark === '.' || mark === '!' || mark === '?';
+    const expectedMs = isFullStop ? 280 : 140;
+    punctuationChecks.push({
+      word: cur.target,
+      mark,
+      pauseMs,
+      expectedMs,
+      ok: pauseMs >= expectedMs,
+    });
+  }
+
   return {
     words,
     fillers,
@@ -253,6 +290,7 @@ export function alignTranscriptToTarget(
     skippedCount,
     trickyWords,
     paceSeries,
+    punctuationChecks,
   };
 }
 
