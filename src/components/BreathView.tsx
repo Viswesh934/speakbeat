@@ -110,23 +110,27 @@ export function BreathView({ durationSec }: { durationSec: number }) {
 
   return (
     <div className="w-full max-w-3xl mx-auto flex flex-col items-center gap-7 py-2">
-      {/* Pattern selector */}
-      <div className="flex items-center gap-1.5">
-        {PATTERNS.map((p) => (
-          <button
-            key={p.id}
-            type="button"
-            disabled={phaseState === 'running'}
-            onClick={() => setPatternId(p.id)}
-            className="px-3 py-1 rounded-lg text-xs font-medium tabular-nums cursor-pointer border-0 transition-colors disabled:opacity-40"
-            style={{
-              background: p.id === patternId ? 'var(--accent-soft)' : 'transparent',
-              color: p.id === patternId ? 'var(--accent)' : 'var(--text-muted)',
-            }}
-          >
-            {p.label}
-          </button>
-        ))}
+      {/* Level 3: Pattern ghost chips */}
+      <div className="flex items-center gap-1.5 text-[11px]">
+        {PATTERNS.map((p) => {
+          const active = p.id === patternId;
+          return (
+            <button
+              key={p.id}
+              type="button"
+              disabled={phaseState === 'running'}
+              onClick={() => setPatternId(p.id)}
+              className="px-2.5 py-1 rounded-md font-medium tabular-nums cursor-pointer border transition-colors disabled:opacity-40"
+              style={{
+                background: active ? 'var(--surface-muted)' : 'transparent',
+                borderColor: active ? 'var(--border-strong)' : 'transparent',
+                color: active ? 'var(--text)' : 'var(--text-muted)',
+              }}
+            >
+              {p.label}
+            </button>
+          );
+        })}
       </div>
 
       {phaseState === 'ready' && (

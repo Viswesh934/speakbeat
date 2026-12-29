@@ -370,22 +370,26 @@ export function TranslateView({
 
   return (
     <div className="w-full max-w-3xl mx-auto flex flex-col items-center gap-7 py-2">
-      {/* Clean inline language selector */}
-      <div className="flex flex-wrap items-center justify-center gap-1.5">
-        {TARGET_LANGS.map((l) => (
-          <button
-            key={l.code}
-            type="button"
-            onClick={() => setTarget(l)}
-            className="px-3 py-1 rounded-lg text-xs font-medium cursor-pointer border-0 transition-colors"
-            style={{
-              background: l.code === target.code ? 'var(--accent-soft)' : 'transparent',
-              color: l.code === target.code ? 'var(--accent)' : 'var(--text-muted)',
-            }}
-          >
-            {l.label}
-          </button>
-        ))}
+      {/* Level 3: Language ghost chips */}
+      <div className="flex flex-wrap items-center justify-center gap-1 text-[11px]">
+        {TARGET_LANGS.map((l) => {
+          const active = l.code === target.code;
+          return (
+            <button
+              key={l.code}
+              type="button"
+              onClick={() => setTarget(l)}
+              className="px-2.5 py-1 rounded-md font-medium cursor-pointer border transition-colors"
+              style={{
+                background: active ? 'var(--surface-muted)' : 'transparent',
+                borderColor: active ? 'var(--border-strong)' : 'transparent',
+                color: active ? 'var(--text)' : 'var(--text-muted)',
+              }}
+            >
+              {l.label}
+            </button>
+          );
+        })}
       </div>
 
       {modelState === 'checking' && (

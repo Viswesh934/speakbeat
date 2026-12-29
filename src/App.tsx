@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { PictureInPicture2 } from 'lucide-react';
+import { Clock, PictureInPicture2 } from 'lucide-react';
 import {
   generateSentenceDrill,
   generateWordDrill,
@@ -717,48 +717,60 @@ export function App({ convex = DEFAULT_BRIDGE }: { convex?: ConvexBridge }) {
           />
         ) : (
           <div className="flex flex-col items-center w-full gap-8">
-            {/* Always-visible timer + mode bar */}
-            <nav
-              aria-label="Practice modes"
-              className="surface rounded-xl px-2.5 py-1.5 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-xs"
-            >
-              <div className="flex items-center gap-0.5">
-                {LENGTHS.map((l) => (
-                  <button
-                    key={l.id}
-                    type="button"
-                    disabled={isRecording || isBusy}
-                    onClick={() => setSessionLength(l.id)}
-                    className="px-2.5 py-1 rounded-lg cursor-pointer border-0 bg-transparent font-medium tabular-nums transition-colors disabled:opacity-40"
-                    style={{
-                      color: sessionLength === l.id ? 'var(--accent)' : 'var(--text-muted)',
-                      background: sessionLength === l.id ? 'var(--accent-soft)' : 'transparent',
-                    }}
-                  >
-                    {l.label}
-                  </button>
-                ))}
-              </div>
-              <span className="w-px h-4" style={{ background: 'var(--border)' }} />
+            {/* Level 1: Primary mode tabs (underlined) + distinct Timer pill */}
+            <div className="w-full flex flex-col items-center gap-3.5">
+              <nav
+                aria-label="Practice modes"
+                className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 border-b px-2"
+                style={{ borderColor: 'var(--border)' }}
+              >
+                {CATEGORIES.map((c) => {
+                  const active = category === c.id;
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      disabled={isRecording || isBusy}
+                      onClick={() => handleCategoryChange(c.id)}
+                      className="pb-2.5 text-sm font-medium capitalize cursor-pointer bg-transparent border-0 border-b-2 -mb-px transition-colors disabled:opacity-40"
+                      style={{
+                        color: active ? 'var(--text)' : 'var(--text-muted)',
+                        borderColor: active ? 'var(--accent)' : 'transparent',
+                      }}
+                    >
+                      {c.label}
+                    </button>
+                  );
+                })}
+              </nav>
 
-              <div className="flex items-center gap-0.5 flex-wrap justify-center">
-                {CATEGORIES.map((c) => (
-                  <button
-                    key={c.id}
-                    type="button"
-                    disabled={isRecording || isBusy}
-                    onClick={() => handleCategoryChange(c.id)}
-                    className="px-2.5 py-1 rounded-lg cursor-pointer border-0 bg-transparent font-medium transition-colors disabled:opacity-40"
-                    style={{
-                      color: category === c.id ? 'var(--accent)' : 'var(--text-muted)',
-                      background: category === c.id ? 'var(--accent-soft)' : 'transparent',
-                    }}
-                  >
-                    {c.label}
-                  </button>
-                ))}
+              {/* Level 2: Compact Timer selector (distinct pill container) */}
+              <div
+                className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 surface text-xs"
+                role="group"
+                aria-label="Round duration"
+              >
+                <Clock className="w-3 h-3 mr-1" style={{ color: 'var(--text-muted)' }} />
+                {LENGTHS.map((l) => {
+                  const active = sessionLength === l.id;
+                  return (
+                    <button
+                      key={l.id}
+                      type="button"
+                      disabled={isRecording || isBusy}
+                      onClick={() => setSessionLength(l.id)}
+                      className="px-2 py-0.5 rounded-full cursor-pointer border-0 font-medium tabular-nums transition-colors disabled:opacity-40"
+                      style={{
+                        color: active ? '#ffffff' : 'var(--text-muted)',
+                        background: active ? 'var(--accent)' : 'transparent',
+                      }}
+                    >
+                      {l.label}
+                    </button>
+                  );
+                })}
               </div>
-            </nav>
+            </div>
 
             {/* Full-width stage */}
             {category === 'dictation' ? (

@@ -234,32 +234,36 @@ export function SignView({
 
   return (
     <div className="w-full max-w-4xl mx-auto flex flex-col items-center gap-6 py-2">
-      {/* Sub-mode toggle: ASL | Morse + Guide button */}
-      <div className="flex items-center gap-3">
-        <div className="surface rounded-lg p-0.5 flex items-center gap-0.5 text-xs">
-          {(['asl', 'morse'] as SignKind[]).map((k) => (
+      {/* Level 3: Sub-mode ghost chips */}
+      <div className="flex items-center gap-2 text-[11px]">
+        {(['asl', 'morse'] as SignKind[]).map((k) => {
+          const active = kind === k;
+          return (
             <button
               key={k}
               type="button"
               onClick={() => setKind(k)}
-              className="px-3 py-1 rounded-md font-medium cursor-pointer border-0 uppercase transition-colors"
+              className="px-2.5 py-1 rounded-md font-semibold cursor-pointer uppercase tracking-wider border transition-colors"
               style={{
-                background: kind === k ? 'var(--accent-soft)' : 'transparent',
-                color: kind === k ? 'var(--accent)' : 'var(--text-muted)',
+                background: active ? 'var(--surface-muted)' : 'transparent',
+                borderColor: active ? 'var(--border-strong)' : 'transparent',
+                color: active ? 'var(--text)' : 'var(--text-muted)',
               }}
             >
               {k}
             </button>
-          ))}
-        </div>
+          );
+        })}
+
+        <span className="w-px h-3 mx-1" style={{ background: 'var(--border)' }} />
 
         <button
           type="button"
           onClick={() => setShowGuide(true)}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer surface hover:border-[var(--border-strong)]"
+          className="flex items-center gap-1 px-2 py-1 rounded-md font-medium cursor-pointer bg-transparent border-0 hover:opacity-80"
           style={{ color: 'var(--text-muted)' }}
         >
-          <BookOpen className="w-3.5 h-3.5" />
+          <BookOpen className="w-3 h-3" />
           Guide
         </button>
       </div>
@@ -357,7 +361,11 @@ export function SignView({
                   <img
                     src={`/asl/${ch}.svg`}
                     alt={`ASL sign for letter ${idx + 1}`}
-                    className="w-16 h-20 sm:w-20 sm:h-24 object-contain rounded-lg bg-white select-none"
+                    className="w-16 h-20 sm:w-20 sm:h-24 object-contain select-none"
+                    style={{
+                      filter: 'invert(1) contrast(1.1)',
+                      mixBlendMode: 'screen',
+                    }}
                     draggable={false}
                   />
                 ) : (
@@ -472,7 +480,11 @@ export function SignView({
                     <img
                       src={`/asl/${ch}.svg`}
                       alt={`ASL ${ch.toUpperCase()}`}
-                      className="w-12 h-14 object-contain rounded bg-white"
+                      className="w-12 h-14 object-contain select-none"
+                      style={{
+                        filter: 'invert(1) contrast(1.1)',
+                        mixBlendMode: 'screen',
+                      }}
                       draggable={false}
                     />
                     <span className="font-mono-ui text-xs font-bold uppercase" style={{ color: 'var(--text)' }}>
