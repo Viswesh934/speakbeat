@@ -115,7 +115,7 @@ export function CustomPassageModal({
               type="submit"
               disabled={!isValid}
               className="px-4 py-2 rounded-lg text-xs font-semibold cursor-pointer border-0 disabled:opacity-40 disabled:cursor-not-allowed hover:opacity-90"
-              style={{ background: 'var(--accent)', color: '#0b1015' }}
+              style={{ background: 'var(--accent)', color: '#ffffff' }}
             >
               Use passage
             </button>

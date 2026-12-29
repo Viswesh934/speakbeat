@@ -55,8 +55,8 @@ export async function openMiniRecorder(
     <style>
       * { box-sizing: border-box; margin: 0; font-family: system-ui, -apple-system, sans-serif; }
       body {
-        background: #0e1116;
-        color: #e6edf3;
+        background: #000000;
+        color: #fafafa;
         height: 100vh;
         display: flex;
         align-items: center;
@@ -77,8 +77,8 @@ export async function openMiniRecorder(
         font-weight: 700;
         cursor: pointer;
         white-space: nowrap;
-        background: #2dd4bf;
-        color: #0b1015;
+        background: #007bff;
+        color: #ffffff;
       }
       button.live { background: #f87171; color: #ffffff; }
       button:hover { opacity: 0.9; }

@@ -119,7 +119,7 @@ export function WaveformRecorder({
         }`}
         style={{
           background: isRecording ? 'var(--err)' : 'var(--accent)',
-          color: isRecording ? '#ffffff' : '#0b1015',
+          color: isRecording ? '#ffffff' : '#ffffff',
           boxShadow: isRecording
             ? '0 0 0 6px var(--err-soft)'
             : '0 0 0 8px var(--accent-soft)',
