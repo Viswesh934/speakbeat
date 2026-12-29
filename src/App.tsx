@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Clock, PictureInPicture2 } from 'lucide-react';
+import { Clock, Palette, PictureInPicture2 } from 'lucide-react';
 import {
   generateSentenceDrill,
   generateWordDrill,
@@ -111,7 +111,36 @@ function getSpeechRecognitionCtor(): (new () => SpeechRecognitionLike) | null {
   return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
 }
 
+const THEMES = [
+  { id: 'vicara', label: 'vicara' },
+  { id: 'slate', label: 'slate' },
+  { id: 'carbon', label: 'carbon' },
+  { id: 'paper', label: 'paper' },
+] as const;
+
+type ThemeId = (typeof THEMES)[number]['id'];
+
 export function App({ convex = DEFAULT_BRIDGE }: { convex?: ConvexBridge }) {
+  const [theme, setTheme] = useState<ThemeId>(() => {
+    try {
+      const saved = localStorage.getItem('speakbeat_theme');
+      if (THEMES.some((t) => t.id === saved)) return saved as ThemeId;
+    } catch {
+      // ignore
+    }
+    return 'vicara';
+  });
+  const [showThemeMenu, setShowThemeMenu] = useState(false);
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    try {
+      localStorage.setItem('speakbeat_theme', theme);
+    } catch {
+      // ignore
+    }
+  }, [theme]);
+
   const [userAge, setUserAge] = useState<number | null>(() => loadUserAge());
   const [ageInput, setAgeInput] = useState<string>(() => {
     const existing = loadUserAge();
@@ -708,7 +737,7 @@ export function App({ convex = DEFAULT_BRIDGE }: { convex?: ConvexBridge }) {
         onShuffle={handleShuffle}
       />
 
-      <main className="flex-1 w-full max-w-5xl mx-auto px-6 flex flex-col justify-center overflow-y-auto py-2">
+      <main className="flex-1 w-full max-w-[1440px] mx-auto px-6 sm:px-10 lg:px-14 flex flex-col justify-center overflow-y-auto py-2">
         {resultRun ? (
           <ResultsView
             run={resultRun}
@@ -810,7 +839,7 @@ export function App({ convex = DEFAULT_BRIDGE }: { convex?: ConvexBridge }) {
                 </button>
               </div>
             ) : (() => {
-              const WORDS_PER_LINE = 6;
+              const WORDS_PER_LINE = 9;
               const cursor = isRecording ? liveProgress.cursorIndex : 0;
               const activeLineIdx = Math.floor(cursor / WORDS_PER_LINE);
 
@@ -856,7 +885,7 @@ export function App({ convex = DEFAULT_BRIDGE }: { convex?: ConvexBridge }) {
               };
 
               return (
-                <div className="w-full max-w-4xl flex flex-col items-center justify-center gap-4 py-4 select-none overflow-hidden min-h-[172px]">
+                <div className="w-full max-w-[1320px] flex flex-col items-center justify-center gap-4 py-4 select-none overflow-hidden min-h-[172px]">
                   {/* Previous line (faded) */}
                   <div
                     className="font-display text-lg sm:text-xl font-medium text-center flex flex-wrap justify-center gap-x-3 gap-y-1 min-h-[28px] transition-all duration-300"
@@ -907,6 +936,52 @@ export function App({ convex = DEFAULT_BRIDGE }: { convex?: ConvexBridge }) {
           </div>
         )}
       </main>
+
+      <footer className="w-full max-w-[1440px] mx-auto px-6 sm:px-10 lg:px-14 h-12 flex items-center justify-between gap-4 text-[11px] shrink-0" style={{ color: 'var(--text-muted)' }}>
+        <div className="flex items-center gap-3">
+          <span>
+            <kbd className="px-1.5 py-0.5 rounded surface font-mono-ui text-[10px]">space</kbd>{' '}
+            start / stop
+          </span>
+        </div>
+
+        <div className="relative">
+          <button
+            type="button"
+            onClick={() => setShowThemeMenu((v) => !v)}
+            className="flex items-center gap-1.5 bg-transparent border-0 p-0 cursor-pointer text-[11px] font-medium hover:opacity-80"
+            style={{ color: 'var(--text-muted)' }}
+          >
+            <Palette className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
+            <span>{theme}</span>
+          </button>
+
+          {showThemeMenu && (
+            <div
+              className="absolute right-0 bottom-7 surface rounded-xl p-1.5 flex flex-col gap-0.5 min-w-[120px] z-40"
+              onMouseLeave={() => setShowThemeMenu(false)}
+            >
+              {THEMES.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => {
+                    setTheme(t.id);
+                    setShowThemeMenu(false);
+                  }}
+                  className="px-3 py-1.5 rounded-lg text-left text-xs font-medium cursor-pointer border-0 transition-colors"
+                  style={{
+                    background: theme === t.id ? 'var(--accent-soft)' : 'transparent',
+                    color: theme === t.id ? 'var(--accent)' : 'var(--text)',
+                  }}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      </footer>
 
       <LeaderboardModal
         open={showLeaderboard}

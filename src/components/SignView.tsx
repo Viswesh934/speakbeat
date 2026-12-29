@@ -361,11 +361,7 @@ export function SignView({
                   <img
                     src={`/asl/${ch}.svg`}
                     alt={`ASL sign for letter ${idx + 1}`}
-                    className="w-16 h-20 sm:w-20 sm:h-24 object-contain select-none"
-                    style={{
-                      filter: 'invert(1) contrast(1.1)',
-                      mixBlendMode: 'screen',
-                    }}
+                    className="w-16 h-20 sm:w-20 sm:h-24 object-contain select-none asl-hand"
                     draggable={false}
                   />
                 ) : (
@@ -406,9 +402,8 @@ export function SignView({
             <button
               type="button"
               onClick={manualToggleMic}
-              className={`flex items-center gap-2 px-6 py-2.5 rounded-full text-xs font-bold cursor-pointer border-0 transition-all ${
-                isListening ? 'recording-pulse' : ''
-              }`}
+              className={`flex items-center gap-2 px-6 py-2.5 rounded-full text-xs font-bold cursor-pointer border-0 transition-all ${isListening ? 'recording-pulse' : ''
+                }`}
               style={{
                 background: isListening ? 'var(--err)' : 'var(--accent)',
                 color: '#ffffff',
@@ -480,11 +475,7 @@ export function SignView({
                     <img
                       src={`/asl/${ch}.svg`}
                       alt={`ASL ${ch.toUpperCase()}`}
-                      className="w-12 h-14 object-contain select-none"
-                      style={{
-                        filter: 'invert(1) contrast(1.1)',
-                        mixBlendMode: 'screen',
-                      }}
+                      className="w-12 h-14 object-contain select-none asl-hand"
                       draggable={false}
                     />
                     <span className="font-mono-ui text-xs font-bold uppercase" style={{ color: 'var(--text)' }}>

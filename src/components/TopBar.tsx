@@ -18,7 +18,7 @@ export function TopBar({
   onShuffle,
 }: TopBarProps) {
   return (
-    <header className="w-full max-w-4xl mx-auto px-6 h-14 flex items-center justify-between gap-4 shrink-0">
+    <header className="w-full max-w-[1440px] mx-auto px-6 sm:px-10 lg:px-14 h-16 flex items-center justify-between gap-4 shrink-0">
       <button
         type="button"
         onClick={onShuffle}
