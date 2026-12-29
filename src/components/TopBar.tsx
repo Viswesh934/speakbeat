@@ -1,4 +1,4 @@
-import { AudioLines, RotateCw, Trophy } from 'lucide-react';
+import { AudioLines, Pencil, Trophy } from 'lucide-react';
 
 interface TopBarProps {
   age: number | null;
@@ -6,7 +6,7 @@ interface TopBarProps {
   disabled?: boolean;
   onEditAge: () => void;
   onOpenLeaderboard: () => void;
-  onShuffle: () => void;
+  onGoHome: () => void;
 }
 
 export function TopBar({
@@ -15,13 +15,13 @@ export function TopBar({
   disabled,
   onEditAge,
   onOpenLeaderboard,
-  onShuffle,
+  onGoHome,
 }: TopBarProps) {
   return (
     <header className="w-full max-w-[1440px] mx-auto px-6 sm:px-10 lg:px-14 h-16 flex items-center justify-between gap-4 shrink-0">
       <button
         type="button"
-        onClick={onShuffle}
+        onClick={onGoHome}
         className="flex items-center gap-2 font-display text-lg font-bold tracking-tight cursor-pointer bg-transparent border-0 p-0"
         style={{ color: 'var(--text)' }}
       >
@@ -31,9 +31,9 @@ export function TopBar({
         </span>
       </button>
 
-      <div className="flex items-center gap-4 text-xs font-medium">
+      <div className="flex items-center gap-3 text-xs font-medium">
         {streakCount > 0 && (
-          <span className="tabular-nums" style={{ color: 'var(--accent)' }}>
+          <span className="tabular-nums mr-1" style={{ color: 'var(--accent)' }}>
             {streakCount} run{streakCount === 1 ? '' : 's'}
           </span>
         )}
@@ -43,33 +43,23 @@ export function TopBar({
             type="button"
             onClick={onEditAge}
             disabled={disabled}
-            className="bg-transparent border-0 p-0 cursor-pointer tabular-nums hover:opacity-80 disabled:opacity-40"
+            title="Edit age"
+            className="flex items-center gap-1.5 px-2.5 py-1 rounded-full surface cursor-pointer tabular-nums transition-colors hover:border-[var(--accent)] disabled:opacity-40"
             style={{ color: 'var(--text-muted)' }}
           >
-            age {age}
+            <span>age {age}</span>
+            <Pencil className="w-2.5 h-2.5 opacity-70" />
           </button>
         )}
 
         <button
           type="button"
           onClick={onOpenLeaderboard}
-          className="flex items-center gap-1.5 bg-transparent border-0 p-0 cursor-pointer hover:opacity-80"
+          className="flex items-center gap-1.5 px-2.5 py-1 rounded-full surface cursor-pointer transition-colors hover:border-[var(--border-strong)]"
           style={{ color: 'var(--text)' }}
         >
           <Trophy className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
           scores
-        </button>
-
-        <button
-          type="button"
-          onClick={onShuffle}
-          disabled={disabled}
-          className="p-1 bg-transparent border-0 cursor-pointer hover:opacity-80 disabled:opacity-40"
-          style={{ color: 'var(--text-muted)' }}
-          title="New passage"
-          aria-label="New passage"
-        >
-          <RotateCw className="w-3.5 h-3.5" />
         </button>
       </div>
     </header>

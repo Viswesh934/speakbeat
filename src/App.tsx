@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Clock, Palette, PictureInPicture2 } from 'lucide-react';
+import { ChevronDown, Clock, Palette, PictureInPicture2, RotateCw } from 'lucide-react';
 import {
   generateSentenceDrill,
   generateWordDrill,
@@ -82,11 +82,14 @@ const LENGTHS: Array<{ id: SessionLength; label: string }> = [
   { id: 'passage', label: 'full' },
 ];
 
-const CATEGORIES: Array<{ id: PassageCategory; label: string }> = [
+const PRIMARY_CATEGORIES: Array<{ id: PassageCategory; label: string }> = [
   { id: 'words', label: 'words' },
   { id: 'sentences', label: 'sentences' },
   { id: 'dictation', label: 'dictation' },
   { id: 'translate', label: 'translate' },
+];
+
+const MORE_CATEGORIES: Array<{ id: PassageCategory; label: string }> = [
   { id: 'quiz', label: 'quiz' },
   { id: 'sign', label: 'sign' },
   { id: 'meet', label: 'meet' },
@@ -112,9 +115,9 @@ function getSpeechRecognitionCtor(): (new () => SpeechRecognitionLike) | null {
 }
 
 const THEMES = [
+  { id: 'carbon', label: 'carbon' },
   { id: 'vicara', label: 'vicara' },
   { id: 'slate', label: 'slate' },
-  { id: 'carbon', label: 'carbon' },
   { id: 'paper', label: 'paper' },
 ] as const;
 
@@ -128,9 +131,10 @@ export function App({ convex = DEFAULT_BRIDGE }: { convex?: ConvexBridge }) {
     } catch {
       // ignore
     }
-    return 'vicara';
+    return 'carbon';
   });
   const [showThemeMenu, setShowThemeMenu] = useState(false);
+  const [showMoreMenu, setShowMoreMenu] = useState(false);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -734,7 +738,7 @@ export function App({ convex = DEFAULT_BRIDGE }: { convex?: ConvexBridge }) {
         disabled={isRecording || isBusy}
         onEditAge={() => setEditingAge(true)}
         onOpenLeaderboard={() => setShowLeaderboard(true)}
-        onShuffle={handleShuffle}
+        onGoHome={() => handleCategoryChange('words')}
       />
 
       <main className="flex-1 w-full max-w-[1440px] mx-auto px-6 sm:px-10 lg:px-14 flex flex-col justify-center overflow-y-auto py-2">
@@ -753,14 +757,17 @@ export function App({ convex = DEFAULT_BRIDGE }: { convex?: ConvexBridge }) {
                 className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 border-b px-2"
                 style={{ borderColor: 'var(--border)' }}
               >
-                {CATEGORIES.map((c) => {
+                {PRIMARY_CATEGORIES.map((c) => {
                   const active = category === c.id;
                   return (
                     <button
                       key={c.id}
                       type="button"
                       disabled={isRecording || isBusy}
-                      onClick={() => handleCategoryChange(c.id)}
+                      onClick={() => {
+                        setShowMoreMenu(false);
+                        handleCategoryChange(c.id);
+                      }}
                       className="pb-2.5 text-sm font-medium capitalize cursor-pointer bg-transparent border-0 border-b-2 -mb-px transition-colors disabled:opacity-40"
                       style={{
                         color: active ? 'var(--text)' : 'var(--text-muted)',
@@ -771,6 +778,53 @@ export function App({ convex = DEFAULT_BRIDGE }: { convex?: ConvexBridge }) {
                     </button>
                   );
                 })}
+
+                <div className="relative">
+                  <button
+                    type="button"
+                    disabled={isRecording || isBusy}
+                    onClick={() => setShowMoreMenu((v) => !v)}
+                    className="pb-2.5 text-sm font-medium capitalize cursor-pointer bg-transparent border-0 border-b-2 -mb-px transition-colors flex items-center gap-1 disabled:opacity-40"
+                    style={{
+                      color: MORE_CATEGORIES.some((m) => m.id === category)
+                        ? 'var(--text)'
+                        : 'var(--text-muted)',
+                      borderColor: MORE_CATEGORIES.some((m) => m.id === category)
+                        ? 'var(--accent)'
+                        : 'transparent',
+                    }}
+                  >
+                    <span>
+                      {MORE_CATEGORIES.find((m) => m.id === category)?.label ?? 'More'}
+                    </span>
+                    <ChevronDown className="w-3.5 h-3.5" />
+                  </button>
+
+                  {showMoreMenu && (
+                    <div
+                      className="absolute left-1/2 -translate-x-1/2 top-9 surface rounded-xl p-1.5 flex flex-col gap-0.5 min-w-[132px] z-40"
+                      onMouseLeave={() => setShowMoreMenu(false)}
+                    >
+                      {MORE_CATEGORIES.map((m) => (
+                        <button
+                          key={m.id}
+                          type="button"
+                          onClick={() => {
+                            handleCategoryChange(m.id);
+                            setShowMoreMenu(false);
+                          }}
+                          className="px-3 py-1.5 rounded-lg text-left text-xs font-medium capitalize cursor-pointer border-0 transition-colors"
+                          style={{
+                            background: category === m.id ? 'var(--accent-soft)' : 'transparent',
+                            color: category === m.id ? 'var(--accent)' : 'var(--text)',
+                          }}
+                        >
+                          {m.label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
               </nav>
 
               {/* Level 2: Compact Timer selector (distinct pill container) */}
@@ -839,9 +893,13 @@ export function App({ convex = DEFAULT_BRIDGE }: { convex?: ConvexBridge }) {
                 </button>
               </div>
             ) : (() => {
-              const WORDS_PER_LINE = 9;
+              const WORDS_PER_LINE = 7;
               const cursor = isRecording ? liveProgress.cursorIndex : 0;
               const activeLineIdx = Math.floor(cursor / WORDS_PER_LINE);
+              const remainingTimer =
+                sessionLength === 'passage'
+                  ? elapsedSec
+                  : Math.max(0, Number(sessionLength) - elapsedSec);
 
               const sliceLine = (lineIdx: number) => {
                 if (lineIdx < 0) return [];
@@ -856,25 +914,26 @@ export function App({ convex = DEFAULT_BRIDGE }: { convex?: ConvexBridge }) {
               const nextLine = sliceLine(activeLineIdx + 1);
 
               const renderWord = (word: string, idx: number, isCurrentLine: boolean) => {
-                const isCursor = isRecording ? idx === liveProgress.cursorIndex : idx === 0;
+                const isCursor = isRecording && idx === liveProgress.cursorIndex;
                 const isMatched = liveProgress.matchedIndices.has(idx);
                 const isMissed = liveProgress.missedIndices.has(idx);
                 const color = isMatched
                   ? 'var(--ok)'
                   : isMissed
                     ? 'var(--err)'
-                    : isCursor && isRecording
+                    : isCursor
                       ? 'var(--accent)'
                       : isCurrentLine
                         ? 'var(--text)'
-                        : 'var(--text-muted)';
+                        : 'var(--text)';
 
                 return (
                   <span
                     key={`${idx}-${word}`}
-                    className="inline-flex items-center transition-colors duration-150"
+                    className="inline-flex items-center px-1 rounded-md transition-all duration-150"
                     style={{
                       color,
+                      background: isCursor ? 'var(--accent-soft)' : 'transparent',
                       textDecoration: isMissed ? 'underline wavy' : 'none',
                       textDecorationColor: isMissed ? 'var(--err)' : undefined,
                     }}
@@ -885,24 +944,51 @@ export function App({ convex = DEFAULT_BRIDGE }: { convex?: ConvexBridge }) {
               };
 
               return (
-                <div className="w-full max-w-[1320px] flex flex-col items-center justify-center gap-4 py-4 select-none overflow-hidden min-h-[172px]">
+                <div className="w-full max-w-[780px] flex flex-col items-center justify-center gap-4 py-2 select-none overflow-hidden">
+                  {/* Live countdown right next to text while recording, or New words button when idle */}
+                  <div className="h-6 flex items-center justify-center">
+                    {isRecording ? (
+                      <span
+                        className="font-mono-ui text-lg font-bold tabular-nums"
+                        style={{
+                          color:
+                            sessionLength !== 'passage' && remainingTimer < 5
+                              ? 'var(--err)'
+                              : 'var(--accent)',
+                        }}
+                      >
+                        {remainingTimer.toFixed(1)}s
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={handleShuffle}
+                        className="flex items-center gap-1.5 text-xs font-medium bg-transparent border-0 p-0 cursor-pointer hover:opacity-80"
+                        style={{ color: 'var(--text-muted)' }}
+                      >
+                        <RotateCw className="w-3 h-3" />
+                        new {category}
+                      </button>
+                    )}
+                  </div>
+
                   {/* Previous line (faded) */}
                   <div
-                    className="font-display text-lg sm:text-xl font-medium text-center flex flex-wrap justify-center gap-x-3 gap-y-1 min-h-[28px] transition-all duration-300"
-                    style={{ opacity: 0.32 }}
+                    className="font-display text-lg sm:text-xl font-medium text-center flex flex-wrap justify-center gap-x-2 gap-y-1 min-h-[28px] transition-all duration-300"
+                    style={{ opacity: 0.35 }}
                   >
                     {prevLine.map(({ word, idx }) => renderWord(word, idx, false))}
                   </div>
 
                   {/* Current active line (spotlight) */}
-                  <div className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-center flex flex-wrap justify-center gap-x-3.5 gap-y-1.5 min-h-[46px] transition-all duration-300">
+                  <div className="font-display text-2xl sm:text-4xl font-bold tracking-tight text-center flex flex-wrap justify-center gap-x-1.5 gap-y-1.5 min-h-[48px] transition-all duration-300">
                     {currLine.map(({ word, idx }) => renderWord(word, idx, true))}
                   </div>
 
-                  {/* Next line preview (dimmed) */}
+                  {/* Next line preview (brightened for easy read-ahead) */}
                   <div
-                    className="font-display text-lg sm:text-2xl font-medium text-center flex flex-wrap justify-center gap-x-3 gap-y-1 min-h-[32px] transition-all duration-300"
-                    style={{ opacity: 0.42 }}
+                    className="font-display text-lg sm:text-2xl font-medium text-center flex flex-wrap justify-center gap-x-2 gap-y-1 min-h-[32px] transition-all duration-300"
+                    style={{ opacity: 0.72 }}
                   >
                     {nextLine.map(({ word, idx }) => renderWord(word, idx, false))}
                   </div>
@@ -937,14 +1023,7 @@ export function App({ convex = DEFAULT_BRIDGE }: { convex?: ConvexBridge }) {
         )}
       </main>
 
-      <footer className="w-full max-w-[1440px] mx-auto px-6 sm:px-10 lg:px-14 h-12 flex items-center justify-between gap-4 text-[11px] shrink-0" style={{ color: 'var(--text-muted)' }}>
-        <div className="flex items-center gap-3">
-          <span>
-            <kbd className="px-1.5 py-0.5 rounded surface font-mono-ui text-[10px]">space</kbd>{' '}
-            start / stop
-          </span>
-        </div>
-
+      <footer className="w-full max-w-[1440px] mx-auto px-6 sm:px-10 lg:px-14 h-12 flex items-center justify-end gap-4 text-[11px] shrink-0" style={{ color: 'var(--text-muted)' }}>
         <div className="relative">
           <button
             type="button"

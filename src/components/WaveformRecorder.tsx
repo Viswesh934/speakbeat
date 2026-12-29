@@ -133,13 +133,15 @@ export function WaveformRecorder({
         )}
       </button>
 
-      {/* Waveform + concise status */}
-      <canvas
-        ref={canvasRef}
-        width={280}
-        height={28}
-        className="block mt-1"
-      />
+      {/* Waveform only renders while actively recording */}
+      {isRecording && (
+        <canvas
+          ref={canvasRef}
+          width={280}
+          height={28}
+          className="block mt-1"
+        />
+      )}
 
       <div
         className="flex items-center gap-3 text-xs font-medium tabular-nums"
